@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Smart Academy Ultra</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  display:flex;
+}
+
+/* SIDEBAR */
+.sidebar{
+  width:260px;
+  background:#1b5e20;
+  color:white;
+  height:100vh;
+  padding:20px;
+}
+.sidebar h2{text-align:center;}
+.sidebar button{
+  width:100%;
+  padding:10px;
+  margin:8px 0;
+  border:none;
+  background:white;
+  color:#1b5e20;
+  font-weight:bold;
+  border-radius:5px;
+  cursor:pointer;
+}
+.sidebar button:hover{background:#c8e6c9;}
+
+.main{
+  flex:1;
+  padding:20px;
+  background:#f1f8e9;
+  overflow:auto;
+}
+
+.chapter{
+  background:white;
+  padding:15px;
+  margin-bottom:20px;
+  border-radius:8px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.2);
+}
+
+.question{
+  margin-top:10px;
+  padding:8px;
+  background:#e8f5e9;
+  border-radius:5px;
+}
+
+.progress-bar{
+  width:100%;
+  background:#c8e6c9;
+  border-radius:20px;
+  overflow:hidden;
+  margin:10px 0;
+}
+.progress{
+  height:20px;
+  width:0%;
+  background:#1b5e20;
+  transition:width 0.5s;
+}
+
+button.submit{
+  margin-top:10px;
+  padding:6px 12px;
+  background:#1b5e20;
+  color:white;
+  border:none;
+  border-radius:5px;
+  cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>SMART ACADEMY</h2>
+  <input type="text" id="studentName" placeholder="Enter Name"><br><br>
+  <button onclick="loadSubject('science')">Science</button>
+  <button onclick="loadSubject('math')">Math</button>
+  <button onclick="loadSubject('english')">English</button>
+  <hr>
+  <button onclick="downloadReport()">📄 Report Card</button>
+  <button onclick="generateCertificate()">🎓 Certificate</button>
+</div>
+
+<div class="main" id="content">
+  <h2>Welcome to Smart Academy Ultra</h2>
+</div>
+
+<script>
+let passMark=70;
+let unlocked=JSON.parse(localStorage.getItem("unlocked"))||{science:1,math:1,english:1};
+let scores=JSON.parse(localStorage.getItem("scores"))||{};
+
+const questions={
+science:[
+{q:"What planet do we live on?",a:["Mars","Earth","Jupiter"],c:1},
+{q:"H2O is?",a:["Oxygen","Hydrogen","Water"],c:2},
+{q:"Force unit?",a:["Newton","Watt","Joule"],c:0},
+{q:"Energy of motion?",a:["Kinetic","Heat","Light"],c:0}
+],
+math:[
+{q:"5+7=?",a:["10","12","14"],c:1},
+{q:"9x3=?",a:["27","21","18"],c:0},
+{q:"Square root of 16?",a:["2","4","8"],c:1},
+{q:"Angle in triangle total?",a:["180","90","360"],c:0}
+],
+english:[
+{q:"Plural of child?",a:["Childs","Children","Childes"],c:1},
+{q:"Synonym of happy?",a:["Sad","Joyful","Angry"],c:1},
+{q:"Verb in sentence: She runs.",a:["She","runs","sentence"],c:1},
+{q:"Opposite of hot?",a:["Cold","Warm","Heat"],c:0}
+]
+};
+
+function loadSubject(subject){
+  const container=document.getElementById("content");
+  container.innerHTML="<h2>"+subject.toUpperCase()+"</h2>";
+
+  for(let i=1;i<=15;i++){
+    if(i>unlocked[subject]) break;
+
+    let chapter=document.createElement("div");
+    chapter.className="chapter";
+    chapter.innerHTML="<h3>Chapter "+i+"</h3>";
+
+    let progressHTML=`
+    <div class="progress-bar">
+      <div class="progress" id="progress${subject}${i}"></div>
+    </div>`;
+
+    chapter.innerHTML+=progressHTML;
+
+    for(let j=0;j<10;j++){
+      let randomQ=questions[subject][Math.floor(Math.random()*questions[subject].length)];
+      chapter.innerHTML+=`
+      <div class="question">
+      <p>${randomQ.q}</p>
+      ${randomQ.a.map((opt,index)=>
+        `<label><input type="radio" name="${subject}${i}${j}" value="${index}"> ${opt}</label><br>`
+      ).join("")}
+      <input type="hidden" id="correct${subject}${i}${j}" value="${randomQ.c}">
+      </div>`;
+    }
+
+    chapter.innerHTML+=`
+    <button class="submit" onclick="submitChapter('${subject}',${i})">Submit Chapter</button>
+    <p id="result${subject}${i}"></p>
+    `;
+
+    container.appendChild(chapter);
+  }
+}
+
+function submitChapter(subject,i){
+  let correct=0;
+
+  for(let j=0;j<10;j++){
+    let selected=document.querySelector(`input[name='${subject}${i}${j}']:checked`);
+    let correctAnswer=document.getElementById(`correct${subject}${i}${j}`).value;
+    if(selected && selected.value==correctAnswer) correct++;
+  }
+
+  let percent=(correct/10)*100;
+  scores[subject+i]=percent;
+  localStorage.setItem("scores",JSON.stringify(scores));
+
+  document.getElementById("progress"+subject+i).style.width=percent+"%";
+
+  let grade="";
+  if(percent>=90) grade="🏅 Gold";
+  else if(percent>=75) grade="🥈 Silver";
+  else if(percent>=passMark) grade="🥉 Bronze";
+  else grade="❌ Failed";
+
+  document.getElementById("result"+subject+i).innerHTML=
+    "Score: "+percent+"% | "+grade;
+
+  if(percent>=passMark){
+    unlocked[subject]++;
+    localStorage.setItem("unlocked",JSON.stringify(unlocked));
+  }
+}
+
+function downloadReport(){
+  let name=document.getElementById("studentName").value;
+  if(!name){alert("Enter name");return;}
+
+  let report=`Report Card\nStudent: ${name}\n\n`;
+  for(let key in scores){
+    report+=key+" : "+scores[key]+"%\n";
+  }
+
+  let blob=new Blob([report],{type:"text/plain"});
+  let link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);
+  link.download="ReportCard.txt";
+  link.click();
+}
+
+function generateCertificate(){
+  let name=document.getElementById("studentName").value;
+  if(!name){alert("Enter name");return;}
+
+  let certWindow=window.open("","_blank");
+  certWindow.document.write(`
+  <div style="text-align:center;padding:50px;font-family:Georgia;">
+  <h1 style="color:#1b5e20;">Certificate of Achievement</h1>
+  <h2>This certifies that</h2>
+  <h1>${name}</h1>
+  <h3>has successfully completed Smart Academy Program</h3>
+  <p style="margin-top:40px;">🏆 Congratulations! 🏆</p>
+  </div>
+  `);
+  certWindow.print();
+}
+</script>
+
+</body>
+</html>
